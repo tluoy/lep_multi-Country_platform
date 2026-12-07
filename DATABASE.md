@@ -26,8 +26,8 @@ erDiagram
     }
     COUNTRY_CONFIGURATION {
         bigint id PK
-        bigint country_id FK_UK
-        json settings
+        bigint country_id FK, UK
+        string settings "JSONField"
     }
     BENEFICIARY_RECORD {
         bigint id PK
