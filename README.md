@@ -1,136 +1,85 @@
-# LEP Multi-Country Platform - Starter Project
+# LEP Multi-Country Platform
 
-This is a small Django + Bootstrap starter application for the Full-Stack Engineer assessment.
+Django assessment project for country-scoped operations across Westeros, Essos, and Ulthos, with central LEP reporting.
 
-The UI is intentionally minimal. **Visual design is not a major assessment criterion.** Spend your time on architecture, multi-tenancy, database design, API design, security, tests, Git workflow, and technical documentation.
+## Stack and features
 
-## 1. Requirements
+- Django 5.2, Django REST Framework, and PostgreSQL.
+- Docker Compose development environment for WSL/Linux.
+- Country, membership/role, country configuration, and beneficiary record models.
+- Token-authenticated API with country scoping, dashboards, filters, pagination, and throttling.
+- Django session login and admin.
+- Automated API and health endpoint tests.
 
-- Python 3.10+
-- pip
-- SQLite is configured for local development. You may change to PostgreSQL and document the setup.
+The browser dashboard still shows the starter's illustrative counts. Persisted statistics are available from the dashboard API.
 
-## 2. Run locally
+## Run locally with Docker
+
+Requirements: WSL/Linux, Docker Engine, and Docker Compose.
 
 ```bash
-python -m venv .venv
-
-# Windows
-.venv\Scripts\activate
-
-# macOS/Linux
-source .venv/bin/activate
-
-pip install -r requirements.txt
-python manage.py migrate
-python manage.py createsuperuser
-python manage.py runserver
+git clone git@github.com:tluoy/lep_multi-Country_platform.git
+cd lep_multi-Country_platform
+docker compose up --build -d
+docker compose ps
+docker compose logs --tail=40 web
 ```
 
-Open http://127.0.0.1:8000/
+Compose applies migrations when the web service starts. Create an admin account:
 
-The starter includes a basic login page and a placeholder dashboard. Sign in using the superuser account you create.
+```bash
+docker compose exec web python manage.py createsuperuser
+```
 
-## 3. What is already provided
+Open:
 
-- Django project and app structure.
-- Basic Bootstrap layout and navigation.
-- Django authentication login/logout.
-- Placeholder dashboard with illustrative country cards.
-- A basic health-check page.
-- A small starter test.
-- SQLite configuration for quick local setup.
+- App: http://localhost:8000/
+- Admin: http://localhost:8000/admin/
+- Health: http://localhost:8000/health/
 
-## 4. What you are expected to design and implement
+The project directory is bind-mounted into the web container so source edits and generated migration files remain in Git. PostgreSQL data persists in the `postgres_data` volume. `docker compose down -v` deletes that database volume.
 
-The following are intentionally **not implemented**:
+## Environment variables
 
-- Country / tenant data model and tenant isolation.
-- User-to-country assignments and role/permission model.
-- Operational records and country-specific configurations.
-- VE central dashboard data aggregation.
-- REST API endpoints and API documentation.
-- API authentication strategy beyond the starter's browser login.
-- Rate limiting, throttling, abuse prevention, and security hardening.
-- Production deployment architecture.
+The Compose web service receives these variables from `compose.yaml`. The current values are for local development only.
 
-You may restructure or replace parts of the starter if you can explain why. Do not treat the existing project structure as a required architecture.
-
-## 5. Business context
-
-Let's End Poverty (LEP) operates in Westeros, Essos, and Ulthos. The platform should support country-level operations while allowing a central LEP team to view consolidated information.
-
-For the assessment, use these illustrative figures only:
-
-| Country | Illustrative beneficiary count |
-|---|---:|
-| Westeros  | 120 |
-| Essos | 85 |
-| Ulthos | 95 |
-
-These figures are placeholders for the UI, not persisted business data. Your implementation should decide how operational data is represented and retrieved.
-
-Suggested initial operational record fields (you may justify changes):
-
-- Beneficiary name or reference
-- Country
-- District
-- Program
-- Status
-- Registration date
-
-Suggested user roles to consider:
-
-- LEP Administrator: authorized to view information across all countries.
-- Country Administrator: manages users and records for an assigned country.
-- Country Officer: accesses permitted records for their assigned country.
-
-You may propose a different role model if you document the reasoning.
-
-## 6. API expectations
-
-Implement and document APIs that provide at least the following capabilities. You may adjust URL patterns and response formats, but explain your choices.
-
-| Capability | Expected behaviour |
+| Variable | Purpose |
 |---|---|
-| List countries | Return only countries the authenticated user is allowed to see. |
-| Country details | Return details for a country, subject to authorization. |
-| Central dashboard | Return consolidated operational statistics for authorized LEP users. |
-| Country dashboard | Return statistics for one country, subject to authorization. |
-| List operational records | Support appropriate filtering and pagination. |
-| Create operational record | Validate input and enforce country-level permissions. |
+| `DJANGO_SECRET_KEY` | Django signing key. Replace the development value before any shared deployment. |
+| `DJANGO_DEBUG` | Django debug mode; true by default for local work. |
+| `DJANGO_ALLOWED_HOSTS` | Comma-separated allowed host names. |
+| `DB_ENGINE` | Selects PostgreSQL when set to `postgres`; otherwise settings fall back to SQLite. |
+| `POSTGRES_DB` | PostgreSQL database name. |
+| `POSTGRES_USER` | PostgreSQL user. |
+| `POSTGRES_PASSWORD` | Local PostgreSQL password. |
+| `POSTGRES_HOST` | Database host; Compose uses its `db` service. |
+| `POSTGRES_PORT` | PostgreSQL port. |
 
-At least two endpoints must be functional. A stronger submission will implement the core capabilities above and include at least 30% cooverage tests.
+Never commit real secrets.
 
-## 7. Required documentation
+## API authentication and use
 
-Add these files (or equivalent documentation):
+Create a token for a Django user:
 
-- `ARCHITECTURE.md`: architecture diagram and explanation of multi-tenancy, country customization, and central aggregation.
-- `TECHNICAL_DECISIONS.md`: important choices, alternatives considered, and trade-offs.
-- `API.md`: endpoints, authentication, permissions, example requests/responses, errors, and rate limits.
-- Database ER diagram or schema documentation.
-- Update this README with any additional setup, environment variables, and deployment instructions.
+```bash
+docker compose exec web python manage.py drf_create_token YOUR_USERNAME
+```
 
-## 8. Git expectations
+Send it as `Authorization: Token YOUR_TOKEN`. Country membership determines API visibility and write permissions. See [API.md](API.md) for routes and examples.
 
-Clone the starter app and work using your personal git repo. Commit changes incrementally using clear messages that describe the change. Do not squash your work into one final commit.
+## Tests and coverage
 
-Note: Your commit history is part of the assessment. It should reflect your actual development process.
+The development image includes Coverage.py:
 
-## 9. Scope and time
+```bash
+docker compose exec web coverage run --source=core manage.py test
+docker compose exec web coverage report --fail-under=30P
+```
 
-- Complete the assessment within 2 days of receiving it.
-- The application is not expected to be production-ready.
-- The Bootstrap UI is provided as a convenience. **UI polish and visual design carry little weight in the evaluation.**
-- Prioritize a sound, secure, maintainable implementation and explain anything you could not complete.
+## Git workflow
 
-## 10. Submission
+Work on a `feature/*` branch, push it, and open a pull request into `dev`. After review and checks, open a pull request from `dev` into protected `main`. Keep commits focused and descriptive.
 
-Please submit your assessment by sharing a link to your personal Git repository. The repository must be set to public to allow our team to access and review your code and commit history.
+## Deployment notes
 
-Once completed, send the repository link to the email that will be communicated to you, within the two-day assessment period.
-
-Please ensure that your repository contains all required source code, documentation, and the complete Git commit history.
-
-Thank you for your time and interest. We wish you all the best with the assessment.git sta
+The included Compose file and Dockerfile run Django's development server with assessment-only credentials. They are not production deployment settings. A real deployment should use a production WSGI/ASGI server, managed PostgreSQL, HTTPS, a strong secret supplied by a secret manager, `DEBUG=False`, explicit allowed hosts, static asset serving, database backups, and a shared cache for throttling. Token expiry/rotation and operational monitoring also need a deployment policy.
